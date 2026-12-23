@@ -64,9 +64,17 @@
   </ItemGroup>
 
   <!-- ── Examples + tests — theo sát runtime của từng TFM ──────────────────────
-       Tests chạy trên cả net10.0 và net11.0 nên EF provider / DI phải khớp major
+       Unit test chạy trên net8.0 → net11.0 nên EF provider / DI phải khớp major
        với EF Core mà SeekKit.EntityFramework dùng cho TFM đó. Examples chỉ target
        net11.0. -->
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite"     Version="8.0.34" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite"     Version="9.0.23" />
+  </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite"     Version="10.0.15" />

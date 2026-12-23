@@ -6,8 +6,9 @@ Thanks for your interest in contributing! Issues and pull requests are welcome.
 
 Prerequisites: [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 (the library multi-targets netstandard2.1 / net8.0 / net9.0 / net10.0 / net11.0, all built by the
-.NET 11 SDK). The test projects run on both net10.0 and net11.0, so `dotnet test` also needs the
-.NET 10 runtime installed.
+.NET 11 SDK). `SeekKit.EntityFramework.Tests` and `SeekKit.AspNetCore.Tests` run on net8.0 to net11.0
+and the MongoDB and SQL Server tests on net10.0 and net11.0, so `dotnet test` also needs the .NET 8, 9
+and 10 runtimes installed.
 
 ```bash
 git clone https://github.com/lttruc1402/SeekKit.EntityFramework.git
@@ -20,6 +21,7 @@ dotnet test SeekKit.EntityFramework.slnx
 | Project | What it needs |
 |---------|---------------|
 | `SeekKit.EntityFramework.Tests` | Nothing — in-memory SQLite |
+| `SeekKit.AspNetCore.Tests` | Nothing — a local Kestrel |
 | `SeekKit.MongoDB.Tests` | Nothing — in-memory LINQ (fast unit tests) |
 | `SeekKit.MongoDB.IntegrationTests` | **Docker** — spins up a real MongoDB via [Testcontainers](https://testcontainers.com/) to exercise the actual driver query translation for every entry point |
 

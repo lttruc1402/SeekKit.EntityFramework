@@ -27,6 +27,7 @@ public sealed class TracedCursorProjectionTests : IClassFixture<SeekFixture>, ID
         _db.Seed(count: 30);
     }
 
+#if NET10_0_OR_GREATER   // Queryable.LeftJoin is new in .NET 10
     [Fact]
     public async Task IdentityOrderBy_ThroughJoinChainAndLeftJoin_PagesWithoutResultPropertyName()
     {
@@ -67,6 +68,7 @@ public sealed class TracedCursorProjectionTests : IClassFixture<SeekFixture>, ID
         Assert.Equal(Enumerable.Range(1, 30), all.Select(x => x.ProductId).OrderBy(id => id));
         Assert.All(all, x => Assert.False(string.IsNullOrEmpty(x.CategoryName)));
     }
+#endif
 
     [Fact]
     public async Task IdentityOrderBy_ThroughJoinChain_PreviousTokenReturnsToFirstPage()

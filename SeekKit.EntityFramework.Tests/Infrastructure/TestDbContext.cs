@@ -21,6 +21,12 @@ public sealed class TestDbContext : DbContext
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Ticket>   Tickets    => Set<Ticket>();
 
+#if !NET10_0_OR_GREATER
+    // Before EF Core 10 the SQLite provider refuses ORDER BY on a decimal.
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+        => modelBuilder.Entity<Product>().Property(p => p.Price).HasConversion<double>();
+#endif
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         optionsBuilder.UseSqlite(_connection);

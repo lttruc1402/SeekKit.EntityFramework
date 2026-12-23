@@ -56,6 +56,7 @@ public sealed class SortKeyResultPathTracerTests
 
     // ── Identity selector (x => x) ────────────────────────────────────────────
 
+#if NET10_0_OR_GREATER   // Queryable.LeftJoin is new in .NET 10
     [Fact]
     public void Identity_ThroughJoinChainAndLeftJoin_FindsProjectedMember()
     {
@@ -75,6 +76,7 @@ public sealed class SortKeyResultPathTracerTests
 
         Assert.Equal(nameof(OrderDto.OrderId), path);
     }
+#endif
 
     [Fact]
     public void Identity_ThroughGroupJoinSelectManyLeftJoin_FindsProjectedMember()
@@ -182,6 +184,7 @@ public sealed class SortKeyResultPathTracerTests
         Assert.Null(path);
     }
 
+#if NET10_0_OR_GREATER   // Queryable.LeftJoin is new in .NET 10
     [Fact]
     public void Identity_ReadFromOptionalSideOfLeftJoin_IsNotTraced()
     {
@@ -191,7 +194,9 @@ public sealed class SortKeyResultPathTracerTests
 
         Assert.Null(path);
     }
+#endif
 
+#if NET10_0_OR_GREATER   // Queryable.LeftJoin is new in .NET 10
     [Fact]
     public void Identity_InnerKeyOfLeftJoin_IsNotTraced()
     {
@@ -201,6 +206,7 @@ public sealed class SortKeyResultPathTracerTests
 
         Assert.Null(path);
     }
+#endif
 
     [Fact]
     public void Identity_IndexedSelect_IsNotTraced()
