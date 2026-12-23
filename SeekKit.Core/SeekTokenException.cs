@@ -25,6 +25,12 @@ public enum SeekTokenError
     /// A keyset value inside the token cannot be converted to its sort column's type.
     /// </summary>
     InvalidValue,
+
+    /// <summary>
+    /// The token was issued under a different scope (<c>WithTokenScope</c>) than the current
+    /// query uses — typically because a filter changed while the token was kept.
+    /// </summary>
+    ScopeMismatch,
 }
 
 /// <summary>
@@ -33,8 +39,8 @@ public enum SeekTokenError
 /// <c>400 Bad Request</c>.
 /// </summary>
 /// <remarks>
-/// <see cref="SeekTokenError.SortMismatch"/> and <see cref="SeekTokenError.InvalidValue"/>
-/// are always thrown. <see cref="SeekTokenError.Malformed"/> and
+/// <see cref="SeekTokenError.SortMismatch"/>, <see cref="SeekTokenError.ScopeMismatch"/> and
+/// <see cref="SeekTokenError.InvalidValue"/> are always thrown. <see cref="SeekTokenError.Malformed"/> and
 /// <see cref="SeekTokenError.Expired"/> are thrown only when
 /// <see cref="SeekOptionsBase.InvalidTokenBehavior"/> is
 /// <see cref="SeekInvalidTokenBehavior.Throw"/>; by default such tokens silently fall back
@@ -63,6 +69,28 @@ public enum SeekInvalidTokenBehavior
 
     /// <summary>Throw <see cref="SeekTokenException"/> so the API can reject the request.</summary>
     Throw,
+}
+
+/// <summary>
+/// What to do with a sort that isn't known to be unique
+/// (see <see cref="SeekOptionsBase.NonUniqueSort"/>).
+/// </summary>
+public enum SeekNonUniqueSortBehavior
+{
+    /// <summary>Run the query as it is and log a warning, once per sort (the default).</summary>
+    Warn,
+
+    /// <summary>
+    /// Append the primary key to the sort, in the direction of the first sort column. The
+    /// index behind the sort should then end in the key as well.
+    /// </summary>
+    AppendKey,
+
+    /// <summary>Throw <see cref="InvalidOperationException"/>. Never changes a query.</summary>
+    Throw,
+
+    /// <summary>Run the query as it is, silently.</summary>
+    Ignore,
 }
 
 /// <summary>

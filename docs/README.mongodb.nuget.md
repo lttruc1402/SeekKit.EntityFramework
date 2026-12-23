@@ -103,7 +103,9 @@ exists only on the queryable builder — Mongo has no aggregate/find-specific
 - Client-driven sorting (`?sort=price:desc,name:asc`) against a whitelist — `SeekSortMap<T>` + `ApplySort`
 - Nullable and string sort keys; computed sort keys on the queryable origin
 - Opt-in total count (`WithTotalCount()`) and `IAsyncEnumerable` streaming (`ToPagesAsync` / `ToItemsAsync`)
-- Tokens bound to their sort, with optional expiry and strict validation (`SeekTokenException`)
+- Tokens bound to their sort and, with `WithTokenScope(...)`, to your filters; optional expiry and strict validation (`SeekTokenException`)
+- Warns when a sort isn't unique and could skip rows, or appends the key for you (`NonUniqueSort`)
+- `400` responses for unusable tokens via the optional `SeekKit.AspNetCore` package
 - `ObjectId` supported out of the box as sort/tie-breaker column
 - Multi-column sorting with mixed directions
 - Optional HMAC-SHA256 token signing (`config.UseHmacSigning(key)`)

@@ -4,8 +4,8 @@ namespace SeekKit.Core;
 /// Registry for <see cref="TypeConverter{T}"/> instances used to serialize keyset
 /// column values into cursor tokens. Built-in converters cover all .NET primitive
 /// types, <see cref="Guid"/>, <see cref="DateTime"/>, <c>DateOnly</c>,
-/// <c>TimeOnly</c>, <see cref="TimeSpan"/>, and their nullable variants.
-/// Register custom converters via
+/// <c>TimeOnly</c>, <see cref="TimeSpan"/>, <c>byte[]</c>, and their nullable variants;
+/// enums need no converter. Register custom converters via
 /// <see cref="SeekKitConfiguration.AddConverter{T}(TypeConverter{T})"/>.
 /// </summary>
 public interface ITypeConverterRegistry
@@ -134,6 +134,8 @@ internal sealed class TypeConverterRegistry : ITypeConverterRegistry
 
         registry.Register(new GuidConverter());
         registry.Register(new NullableGuidConverter());
+
+        registry.Register(new ByteArrayConverter());
 
         return registry;
     }

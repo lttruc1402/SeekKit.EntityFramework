@@ -2,6 +2,8 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Testcontainers.PostgreSql;
+using SeekKit.EntityFramework.Core;
+using SeekKit.EntityFramework.IntegrationTests.Shared;
 using Xunit;
 
 // One shared PostgreSQL container for the whole assembly; run test classes
@@ -17,7 +19,7 @@ namespace SeekKit.EntityFramework.PostgreSql.IntegrationTests;
 /// two ways that matter to SeekKit: it sorts <c>NULL</c> <em>last</em> in ascending
 /// order, and it has the row-value comparison <c>(a, b) &gt; (@a, @b)</c>.
 /// </summary>
-public sealed class PostgresFixture : IAsyncLifetime
+public sealed class PostgresFixture : IAsyncLifetime, IKeyTypeFixture
 {
     public const int TicketCount = 60;
 
@@ -45,7 +47,15 @@ public sealed class PostgresFixture : IAsyncLifetime
             Amount    = (i * 37) % 50 + 0.25m,
         }));
         await db.SaveChangesAsync();
+
+        await using var keyTypes = CreateKeyTypeContext();
+        await keyTypes.CreateAndSeedAsync();
     }
+
+    public DatabaseStrategy Strategy { get; } = DatabaseStrategy.ForPostgreSql();
+
+    public KeyTypeDbContext CreateKeyTypeContext()
+        => new(new DbContextOptionsBuilder<KeyTypeDbContext>().UseNpgsql(ConnectionString).Options);
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 
@@ -60,6 +70,13 @@ public sealed class PostgresFixture : IAsyncLifetime
 
 [CollectionDefinition("postgres")]
 public sealed class PostgresCollection : ICollectionFixture<PostgresFixture> { }
+
+/// <summary>
+/// The default strategy here is Auto, which uses the row-value comparison
+/// <c>(a, b) &gt; (@a, @b)</c> wherever it can.
+/// </summary>
+[Collection("postgres")]
+public sealed class PostgresKeyTypeTests(PostgresFixture fixture) : KeyTypeTests(fixture);
 
 /// <summary>
 /// A row with nullable sort columns of every flavour (value type, reference type, date),

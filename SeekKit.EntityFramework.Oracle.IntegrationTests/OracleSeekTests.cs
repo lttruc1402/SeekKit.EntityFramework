@@ -13,7 +13,7 @@ namespace SeekKit.EntityFramework.Oracle.IntegrationTests;
 /// once for the whole suite. Like PostgreSQL, Oracle sorts <c>NULL</c> last in ascending
 /// order.
 /// </summary>
-public sealed class OracleFixture : IAsyncLifetime, IRelationalFixture
+public sealed class OracleFixture : IAsyncLifetime, IRelationalFixture, IKeyTypeFixture
 {
     private readonly OracleContainer _container = new OracleBuilder("gvenzl/oracle-free:23-slim-faststart").Build();
     private DbContextOptions<TicketDbContext> _options = null!;
@@ -24,6 +24,9 @@ public sealed class OracleFixture : IAsyncLifetime, IRelationalFixture
 
     public TicketDbContext CreateContext() => new(_options);
 
+    public KeyTypeDbContext CreateKeyTypeContext()
+        => new(new DbContextOptionsBuilder<KeyTypeDbContext>().UseOracle(_container.GetConnectionString()).Options);
+
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
@@ -31,6 +34,9 @@ public sealed class OracleFixture : IAsyncLifetime, IRelationalFixture
 
         await using var db = CreateContext();
         await db.CreateAndSeedAsync();
+
+        await using var keyTypes = CreateKeyTypeContext();
+        await keyTypes.CreateAndSeedAsync();
     }
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
@@ -42,3 +48,6 @@ public sealed class OracleCollection : ICollectionFixture<OracleFixture> { }
 /// <summary>The shared end-to-end suite, run against a real Oracle Database 23 Free.</summary>
 [Collection("oracle")]
 public sealed class OracleSeekTests(OracleFixture fixture) : RelationalSeekTests(fixture);
+
+[Collection("oracle")]
+public sealed class OracleKeyTypeTests(OracleFixture fixture) : KeyTypeTests(fixture);

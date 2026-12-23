@@ -17,10 +17,12 @@ internal sealed class SeekProjectionBuilder<T, TResult>
         ISeekValueConverter valueConverter,
         SeekRequest? request,
         SeekOptionsBase options,
-        bool includeTotalCount)
+        bool includeTotalCount,
+        string? tokenScope)
         : base(query, sortColumns, filterStrategy, transformer, serializer, valueConverter, request, options)
     {
         IncludeTotalCount = includeTotalCount;
+        TokenScope = tokenScope;
     }
 
     protected override Task<List<TResult>> MaterializeAsync(IQueryable<TResult> query, CancellationToken cancellationToken)

@@ -8,11 +8,13 @@ namespace SeekKit.EntityFramework.Builders;
 internal sealed class SeekBuilder<T> : SeekBuilderBase<T>, ISeekBuilder<T>
 {
     private readonly SeekKitOptions _options;
+    private readonly NonUniqueSortLog? _log;
 
-    public SeekBuilder(IQueryable<T> query, ISeekSerializer seekSerializer, ISeekValueConverter valueConverter, SeekKitOptions options)
+    public SeekBuilder(IQueryable<T> query, ISeekSerializer seekSerializer, ISeekValueConverter valueConverter, SeekKitOptions options, NonUniqueSortLog? log = null)
         : base(query, seekSerializer, valueConverter, options)
     {
         _options = options;
+        _log = log;
     }
 
     public ISeekBuilder<T> WithRequest(SeekRequest request)
@@ -27,14 +29,32 @@ internal sealed class SeekBuilder<T> : SeekBuilderBase<T>, ISeekBuilder<T>
         return this;
     }
 
+    public ISeekBuilder<T> WithTokenScope(params object?[] values)
+    {
+        SetTokenScope(values);
+        return this;
+    }
+
     public ValueTask<SeekResult<T>> ToSeekResultAsync(CancellationToken cancellationToken = default)
-        => ExecuteAsync(cancellationToken);
+    {
+        EnsureUniqueSort();
+        return ExecuteAsync(cancellationToken);
+    }
 
     public IAsyncEnumerable<SeekResult<T>> ToPagesAsync(CancellationToken cancellationToken = default)
-        => ExecutePagesAsync(cancellationToken);
+    {
+        EnsureUniqueSort();
+        return ExecutePagesAsync(cancellationToken);
+    }
 
     public IAsyncEnumerable<T> ToItemsAsync(CancellationToken cancellationToken = default)
-        => ExecuteItemsAsync(cancellationToken);
+    {
+        EnsureUniqueSort();
+        return ExecuteItemsAsync(cancellationToken);
+    }
+
+    private void EnsureUniqueSort()
+        => UniqueSortGuard.Apply(this, SortColumns, columns => EntityKeyFinder.FindMissingKey(Query, columns), _log);
 
     public ISeekBuilder<T> OrderBy<TKey>(Expression<Func<T, TKey>> keySelector, string? resultPropertyName = null)
     {
@@ -76,8 +96,9 @@ internal sealed class SeekBuilder<T> : SeekBuilderBase<T>, ISeekBuilder<T>
 
     public ISeekBuilder<T, TResult> Select<TResult>(Func<IQueryable<T>, IQueryable<TResult>> transformer)
     {
+        EnsureUniqueSort();
         return new SeekProjectionBuilder<T, TResult>(
-            Query, SortColumns.ToArray(), ResolveStrategy(), transformer, Serializer, ValueConverter, Request, _options, IncludeTotalCount);
+            Query, SortColumns.ToArray(), ResolveStrategy(), transformer, Serializer, ValueConverter, Request, _options, IncludeTotalCount, TokenScope);
     }
 
     protected override ISeekFilterStrategy ResolveDefaultStrategy()

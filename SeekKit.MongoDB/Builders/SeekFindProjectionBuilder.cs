@@ -22,6 +22,7 @@ internal sealed class SeekFindProjectionBuilder<T, TResult> : ISeekMongoBuilder<
     private readonly Func<TResult, object?>[] _resultAccessors;
 
     private readonly bool _includeTotalCount;
+    private readonly string? _tokenScope;
     private readonly FilterDefinition<T> _baseFilter;
     private readonly SeekRequest? _request;
 
@@ -33,7 +34,8 @@ internal sealed class SeekFindProjectionBuilder<T, TResult> : ISeekMongoBuilder<
         ISeekValueConverter valueConverter,
         SeekRequest? request,
         SeekOptionsBase options,
-        bool includeTotalCount)
+        bool includeTotalCount,
+        string? tokenScope)
     {
         if (sortColumns is null || sortColumns.Count == 0)
             throw new InvalidOperationException(
@@ -47,6 +49,7 @@ internal sealed class SeekFindProjectionBuilder<T, TResult> : ISeekMongoBuilder<
         _options        = options ?? throw new ArgumentNullException(nameof(options));
         _request        = request;
         _includeTotalCount = includeTotalCount;
+        _tokenScope = tokenScope;
         _baseFilter     = find.Filter;
 
         _resultAccessors = new Func<TResult, object?>[_sortColumns.Count];
@@ -82,7 +85,8 @@ internal sealed class SeekFindProjectionBuilder<T, TResult> : ISeekMongoBuilder<
             _options,
             FetchAsync,
             (item, index) => _resultAccessors[index](item),
-            _includeTotalCount ? CountAsync : null);
+            _includeTotalCount ? CountAsync : null,
+            _tokenScope);
 
     private Task<long> CountAsync(CancellationToken cancellationToken)
         => MongoCount.CountAsync(_find, _baseFilter, cancellationToken);

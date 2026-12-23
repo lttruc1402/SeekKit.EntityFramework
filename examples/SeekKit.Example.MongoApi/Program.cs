@@ -181,7 +181,7 @@ app.MapGet("/products/sorted", async (
         .WithValue("sort", string.Join(",", productSorts.Resolve(sort)))   // the sort actually applied
         .WithValue("elapsedMs", sw.Elapsed.TotalMilliseconds));
 })
-.AddEndpointFilter(SeekErrors.AsBadRequest);
+.WithSeekErrors();   // unusable token or sort → 400 ProblemDetails (SeekKit.AspNetCore)
 
 // ── Cursor pagination over a UNION of two collections (LINQ) ─────────────────
 // Pages the "products" collection together with an "products_archive" collection
@@ -279,27 +279,3 @@ app.MapGet("/products/find", async (
 app.MapGet("/", () => Results.Redirect("/products"));
 
 app.Run();
-
-/// <summary>
-/// Turns the two exceptions that mean "the request is wrong" into 400 responses: a sort
-/// string naming an unknown field, and a pagination token that can't be used (issued for
-/// another sort, expired, malformed).
-/// </summary>
-internal static class SeekErrors
-{
-    public static async ValueTask<object?> AsBadRequest(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        try
-        {
-            return await next(context);
-        }
-        catch (SeekSortException ex)
-        {
-            return Results.Problem(title: "Invalid sort", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-        catch (SeekTokenException ex)
-        {
-            return Results.Problem(title: "Invalid pagination token", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
-}

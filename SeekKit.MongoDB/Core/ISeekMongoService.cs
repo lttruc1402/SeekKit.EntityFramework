@@ -170,9 +170,14 @@ internal sealed class SeekMongoService : ISeekMongoService
     private readonly ISeekSerializer _serializer;
     private readonly ISeekValueConverter _valueConverter;
     private readonly IOptions<SeekKitMongoOptions> _options;
+    private readonly NonUniqueSortLog? _log;
 
-    public SeekMongoService(ISeekSerializer serializer, ISeekValueConverter valueConverter, IOptions<SeekKitMongoOptions> options)
+    // loggerFactory is optional: an application without logging simply gets no warnings.
+    public SeekMongoService(ISeekSerializer serializer, ISeekValueConverter valueConverter, IOptions<SeekKitMongoOptions> options, ILoggerFactory? loggerFactory = null)
     {
+        if (loggerFactory?.CreateLogger("SeekKit") is { } logger)
+            _log = new NonUniqueSortLog(message => logger.LogWarning("{Message}", message));
+
         _serializer     = serializer;
         _valueConverter = valueConverter;
         _options        = options;
@@ -181,25 +186,25 @@ internal sealed class SeekMongoService : ISeekMongoService
     public ISeekMongoQueryableBuilder<T> CreateBuilder<T>(IMongoCollection<T> collection)
     {
         if (collection is null) throw new ArgumentNullException(nameof(collection));
-        return new SeekMongoBuilder<T>(collection.AsQueryable(), _serializer, _valueConverter, _options.Value);
+        return new SeekMongoBuilder<T>(collection.AsQueryable(), _serializer, _valueConverter, _options.Value, _log);
     }
 
     public ISeekMongoQueryableBuilder<T> CreateBuilder<T>(IQueryable<T> query)
     {
         if (query is null) throw new ArgumentNullException(nameof(query));
-        return new SeekMongoBuilder<T>(query, _serializer, _valueConverter, _options.Value);
+        return new SeekMongoBuilder<T>(query, _serializer, _valueConverter, _options.Value, _log);
     }
 
     public ISeekMongoAggregateBuilder<T> CreateBuilder<T>(IAggregateFluent<T> aggregate)
     {
         if (aggregate is null) throw new ArgumentNullException(nameof(aggregate));
-        return new SeekAggregateBuilder<T>(aggregate, _serializer, _valueConverter, _options.Value);
+        return new SeekAggregateBuilder<T>(aggregate, _serializer, _valueConverter, _options.Value, _log);
     }
 
     public ISeekMongoFindBuilder<T> CreateBuilder<T>(IFindFluent<T, T> find)
     {
         if (find is null) throw new ArgumentNullException(nameof(find));
-        return new SeekFindBuilder<T>(find, _serializer, _valueConverter, _options.Value);
+        return new SeekFindBuilder<T>(find, _serializer, _valueConverter, _options.Value, _log);
     }
 
     public ValueTask<SeekResult<T>> SeekAsync<T>(

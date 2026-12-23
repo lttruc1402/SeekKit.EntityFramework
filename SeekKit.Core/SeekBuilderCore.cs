@@ -21,6 +21,7 @@ public abstract class SeekBuilderCore<T>
 
     private SeekRequest? _request;
     private bool _includeTotalCount;
+    private string? _tokenScope;
     private readonly List<ISortColumn<T>> _sortColumns = [];
 
     protected SeekBuilderCore(
@@ -48,6 +49,12 @@ public abstract class SeekBuilderCore<T>
     /// <summary>Whether the result should carry the total number of rows (see <see cref="SetIncludeTotalCount"/>).</summary>
     protected bool IncludeTotalCount => _includeTotalCount;
 
+    /// <summary>Fingerprint of the scope set via <see cref="SetTokenScope"/>, if any.</summary>
+    protected string? TokenScope => _tokenScope;
+
+    /// <summary>The options this builder was created with.</summary>
+    internal SeekOptionsBase Options => _options;
+
     /// <summary>Sets the pagination request (token + page size).</summary>
     protected void SetRequest(SeekRequest request)
     {
@@ -63,6 +70,24 @@ public abstract class SeekBuilderCore<T>
     {
         _includeTotalCount = include;
     }
+
+    /// <summary>
+    /// Binds the tokens this builder issues to <paramref name="values"/>, and rejects tokens
+    /// issued under other ones with <see cref="SeekTokenError.ScopeMismatch"/>.
+    /// </summary>
+    /// <param name="values">
+    /// Everything that decides which rows the query returns: strings, numbers, <c>bool</c>,
+    /// <c>Guid</c>, enums, dates, <c>null</c>, or sequences of those.
+    /// </param>
+    protected void SetTokenScope(params object?[]? values)
+    {
+        _tokenScope = SeekTokenScope.Compute(values);
+    }
+
+    /// <summary>
+    /// Appends an already-built sort column (the primary key) after the declared ones.
+    /// </summary>
+    internal void AppendSortColumn(ISortColumn<T> column) => _sortColumns.Add(column);
 
     /// <summary>
     /// Adds a sort column. Column order determines sort priority.
@@ -145,7 +170,8 @@ public abstract class SeekBuilderCore<T>
             _options,
             FetchAsync,
             (item, index) => columns[index].GetValue(item),
-            _includeTotalCount ? CountAsync : null);
+            _includeTotalCount ? CountAsync : null,
+            _tokenScope);
     }
 
     private static string GetPropertyPath<TKey>(Expression<Func<T, TKey>> expression, int position)

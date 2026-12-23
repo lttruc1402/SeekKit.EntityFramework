@@ -15,9 +15,9 @@ package:
   `SeekDirection`, `PageMetadata`. Because every provider package shares these
   types, a service can paginate SQL and MongoDB data behind one API shape.
 - **Opaque token serialization** — URL-safe Base64 tokens with an optional
-  HMAC-SHA256-signed serializer (`config.UseHmacSigning(key)`).
+  HMAC-SHA256-signed serializer (`config.UseHmacSigning(key)`) and key rotation.
 - **Type converters** — stable string round-tripping for all primitives,
-  `Guid`, date/time types, and nullable variants; extensible via
+  enums, `Guid`, date/time types, `byte[]`, and nullable variants; extensible via
   `TypeConverter<T>`.
 - **LINQ keyset strategies** — provider-neutral expression building, including
   the OR-expanded predicate strategy that works on any LINQ provider.

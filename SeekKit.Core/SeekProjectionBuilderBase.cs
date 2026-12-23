@@ -80,6 +80,12 @@ public abstract class SeekProjectionBuilderBase<T, TResult>
             var column = sortColumns[i];
             bool isIdentity = column.PropertyPath == SeekIdentitySortColumn.PropertyPath;
 
+            if (column is IAppendedKeyColumn)
+            {
+                accessors[i] = ResolveAppendedKeyAccessor(column, tracer ??= new Helpers.SortKeyResultPathTracer<T, TResult>(transformer));
+                continue;
+            }
+
             if (!isIdentity && Helpers.ResultKeyAccessor.CanRead(typeof(TResult), column.PropertyPath))
             {
                 accessors[i] = Helpers.ResultKeyAccessor.GetAccessor<TResult>(column.PropertyPath);
@@ -129,6 +135,25 @@ public abstract class SeekProjectionBuilderBase<T, TResult>
     }
 
     /// <summary>
+    /// The key was added by SeekKit, not by the caller, so a result property that merely has
+    /// the same name (<c>Id = o.Category.Id</c>) is not good enough: only the traced value is.
+    /// </summary>
+    private static Func<TResult, object?> ResolveAppendedKeyAccessor(
+        ISortColumn<T> column, Helpers.SortKeyResultPathTracer<T, TResult> tracer)
+    {
+        var path = tracer.TryTrace(column.KeySelector)
+            ?? throw new InvalidOperationException(
+                $"The sort is not unique, so SeekKit appended the key '{column.PropertyPath}' to it " +
+                $"(NonUniqueSort = AppendKey), but {typeof(TResult).Name} has no property that receives " +
+                $"the key's value. Add it to the projection (Id = x.{column.PropertyPath}), or end the sort " +
+                $"with the key yourself: OrderBy(x => x.{column.PropertyPath}, resultPropertyName: \"...\").");
+
+        return path.Length == 0
+            ? static item => item
+            : Helpers.ResultKeyAccessor.GetAccessor<TResult>(path);
+    }
+
+    /// <summary>
     /// Executes <paramref name="query"/> (already ordered, keyset-filtered, and
     /// transformed) using the provider's LINQ execution API.
     /// </summary>
@@ -139,6 +164,12 @@ public abstract class SeekProjectionBuilderBase<T, TResult>
     /// this from the builder <c>Select()</c> was called on.
     /// </summary>
     protected bool IncludeTotalCount { get; set; }
+
+    /// <summary>
+    /// The scope fingerprint tokens are bound to. Derived builders set this from the builder
+    /// <c>Select()</c> was called on.
+    /// </summary>
+    protected string? TokenScope { get; set; }
 
     /// <summary>
     /// Counts the source query — every row before pagination and before the transformer —
@@ -175,7 +206,8 @@ public abstract class SeekProjectionBuilderBase<T, TResult>
             _options,
             FetchAsync,
             (item, index) => _resultAccessors[index](item),
-            IncludeTotalCount ? ct => LongCountAsync(_query, ct) : null);
+            IncludeTotalCount ? ct => LongCountAsync(_query, ct) : null,
+            TokenScope);
 
     private Task<List<TResult>> FetchAsync(SeekData? seekData, SeekDirection direction, int limit, CancellationToken cancellationToken)
     {

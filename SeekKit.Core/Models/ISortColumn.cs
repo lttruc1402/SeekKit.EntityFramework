@@ -120,7 +120,7 @@ internal static class SeekComputedSortColumn
         => propertyPath.StartsWith(Prefix, StringComparison.Ordinal);
 }
 
-internal sealed class SortColumn<T, TKey> : ISortColumn<T>
+internal class SortColumn<T, TKey> : ISortColumn<T>
 {
     // Compiled accessors for plain member chains (x => x.CreatedAt, x => x.Customer.Name),
     // keyed by the chain. A builder is created per request, and compiling the selector

@@ -17,6 +17,7 @@ public abstract class SeekOptionsBase
         InvalidTokenBehavior = options.InvalidTokenBehavior;
         TokenLifetime        = options.TokenLifetime;
         NullOrdering         = options.NullOrdering;
+        NonUniqueSort        = options.NonUniqueSort;
         UtcNow               = options.UtcNow;
     }
 
@@ -74,6 +75,20 @@ public abstract class SeekOptionsBase
     }
 
     private TimeSpan? _tokenLifetime;
+
+    /// <summary>
+    /// What to do when no combination of the sort columns is known to be unique. Rows that
+    /// tie with the last row of a page are then <b>skipped</b> on the next one. Default:
+    /// <see cref="SeekNonUniqueSortBehavior.Warn"/>. Recommended for new projects:
+    /// <see cref="SeekNonUniqueSortBehavior.AppendKey"/>.
+    /// </summary>
+    /// <remarks>
+    /// Uniqueness comes from the EF Core model (primary key, alternate keys, unique indexes)
+    /// or, for MongoDB, the <c>_id</c> member. When it can't be determined — the query was
+    /// projected or joined before it was handed to SeekKit, or the entity has no key — the
+    /// sort is left alone.
+    /// </remarks>
+    public SeekNonUniqueSortBehavior NonUniqueSort { get; set; } = SeekNonUniqueSortBehavior.Warn;
 
     /// <summary>
     /// Where the database places <c>NULL</c> when sorting. Default: <see langword="null"/> —

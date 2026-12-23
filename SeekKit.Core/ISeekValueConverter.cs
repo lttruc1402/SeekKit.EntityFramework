@@ -42,11 +42,29 @@ internal sealed class SeekValueConverter : ISeekValueConverter
         if (string.IsNullOrEmpty(value))
             return null;
 
-        var converter = _registry.GetConverter(type);
-        if (converter == null)
-            throw new InvalidOperationException($"No converter registered for type {type.Name}");
+        var converter = FindConverter(type);
+        if (converter is not null)
+            return converter.FromString(value);
 
-        return converter.FromString(value);
+        // Accepts the number ToString wrote (Enum.Parse takes numbers as well as names).
+        var underlying = Nullable.GetUnderlyingType(type) ?? type;
+        if (underlying.IsEnum)
+            return Enum.Parse(underlying, value);
+
+        throw NoConverter(type);
+    }
+
+    // A converter registered for T also serves T?: null never reaches a converter.
+    private ITypeConverter? FindConverter(Type type)
+        => _registry.GetConverter(type)
+        ?? (Nullable.GetUnderlyingType(type) is { } underlying ? _registry.GetConverter(underlying) : null);
+
+    private static InvalidOperationException NoConverter(Type type)
+    {
+        var name = (Nullable.GetUnderlyingType(type) ?? type).Name;
+        return new InvalidOperationException(
+            $"No converter registered for type {name}, so it can't be used as a sort column. Register one: " +
+            $"AddSeekKit(..., c => c.AddConverter<{name}>(value => ..., text => ...)).");
     }
 
     public string? ToString(object? value, Type type)
@@ -60,11 +78,14 @@ internal sealed class SeekValueConverter : ISeekValueConverter
         if (value == null)
             return null;
 
-        var converter = _registry.GetConverter(type);
-        if (converter == null)
-            throw new InvalidOperationException($"No converter registered for type {type.Name}");
+        var converter = FindConverter(type);
+        if (converter is not null)
+            return converter.ToString(value);
 
-        return converter.ToString(value);
+        // The number, not the name: renaming a member must not invalidate tokens.
+        if (value is Enum enumValue)
+            return enumValue.ToString("D");
 
+        throw NoConverter(type);
     }
 }

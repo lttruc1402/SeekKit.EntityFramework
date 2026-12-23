@@ -111,6 +111,15 @@ public static class KeysetPredicateBuilder
                 branches.Add(new KeysetBranch(prefix == null ? nullAlternative : Expression.AndAlso(prefix, nullAlternative), i + 1));
         }
 
+        // The boundary record itself: every column equal to the cursor's.
+        if (seekData.Inclusive && sortColumns.Count > 0)
+        {
+            var boundary = sortColumns
+                .Select(column => column.CreateEqualCondition(parameter, valueHolders))
+                .Aggregate(Expression.AndAlso);
+            branches.Add(new KeysetBranch(boundary, sortColumns.Count));
+        }
+
         return branches;
     }
 }

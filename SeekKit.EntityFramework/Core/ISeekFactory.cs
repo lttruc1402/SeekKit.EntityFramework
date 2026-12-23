@@ -39,9 +39,14 @@ internal sealed class SeekFactory : ISeekFactory
     private readonly IServiceProvider    _serviceProvider;
     private readonly ISeekSerializer     _seekSerializer;
     private readonly ISeekValueConverter _valueConverter;
+    private readonly NonUniqueSortLog?   _log;
 
     public SeekFactory(IServiceProvider serviceProvider, ISeekSerializer seekSerializer, ISeekValueConverter valueConverter)
     {
+        // Optional: an application without logging simply gets no warnings.
+        if (serviceProvider.GetService<ILoggerFactory>()?.CreateLogger("SeekKit") is { } logger)
+            _log = new NonUniqueSortLog(message => logger.LogWarning("{Message}", message));
+
         _serviceProvider = serviceProvider;
         _seekSerializer  = seekSerializer;
         _valueConverter  = valueConverter;
@@ -49,10 +54,10 @@ internal sealed class SeekFactory : ISeekFactory
 
     public ISeekBuilder<T> CreateBuilder<T>(IQueryable<T> query)
         => new SeekBuilder<T>(query, _seekSerializer, _valueConverter,
-               _serviceProvider.GetRequiredService<IOptions<SeekKitOptions>>().Value);
+               _serviceProvider.GetRequiredService<IOptions<SeekKitOptions>>().Value, _log);
 
     public ISeekBuilder<T> CreateBuilder<T>(IQueryable<T> query, SeekKitOptions options)
-        => new SeekBuilder<T>(query, _seekSerializer, _valueConverter, options);
+        => new SeekBuilder<T>(query, _seekSerializer, _valueConverter, options, _log);
 
     public ISeekBuilder<T> CreateBuilder<T>(IQueryable<T> query, Action<SeekKitOptions> configure)
     {

@@ -59,6 +59,8 @@ internal sealed class PostgreSqlTupleSeekStrategy: ISeekFilterStrategy, IPageSiz
                     : originDescending;
 
         var methodName = isDescending ? "LessThan" : "GreaterThan";
+        if (SeekData.Inclusive)
+            methodName += "OrEqual";
 
         
 

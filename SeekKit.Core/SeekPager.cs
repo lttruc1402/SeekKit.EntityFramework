@@ -18,6 +18,7 @@ internal sealed class SeekPager<T, TItem>
     private readonly Func<TItem, int, object?> _readSortValue;
     private readonly Func<CancellationToken, Task<long>>? _count;
     private readonly string _sortSignature;
+    private readonly string? _tokenScope;
 
     /// <param name="columns">The sort columns, in priority order.</param>
     /// <param name="serializer">Token serializer.</param>
@@ -26,6 +27,7 @@ internal sealed class SeekPager<T, TItem>
     /// <param name="fetch">Runs the ordered, keyset-filtered, limited query.</param>
     /// <param name="readSortValue">Reads the value of sort column <c>i</c> from an item.</param>
     /// <param name="count">Counts the whole unpaged set, or <see langword="null"/> when no total was requested.</param>
+    /// <param name="tokenScope">Fingerprint of the scope tokens are bound to, or <see langword="null"/>.</param>
     public SeekPager(
         IReadOnlyList<ISortColumn<T>> columns,
         ISeekSerializer serializer,
@@ -33,7 +35,8 @@ internal sealed class SeekPager<T, TItem>
         SeekOptionsBase options,
         Func<SeekData?, SeekDirection, int, CancellationToken, Task<List<TItem>>> fetch,
         Func<TItem, int, object?> readSortValue,
-        Func<CancellationToken, Task<long>>? count)
+        Func<CancellationToken, Task<long>>? count,
+        string? tokenScope)
     {
         if (columns is null || columns.Count == 0)
             throw new InvalidOperationException("At least one order field is required. Use OrderBy() or OrderByDescending().");
@@ -46,6 +49,7 @@ internal sealed class SeekPager<T, TItem>
         _readSortValue  = readSortValue;
         _count          = count;
         _sortSignature  = SeekSortSignature.Compute(columns);
+        _tokenScope     = tokenScope;
     }
 
     /// <summary>Fetches the single page <paramref name="request"/> points at.</summary>
@@ -147,6 +151,17 @@ internal sealed class SeekPager<T, TItem>
                 nextToken = CreateCursor(items[^1], SeekDirection.Next);
             }
         }
+        else if (seekData is not null)
+        {
+            // Everything beyond the cursor is gone (deleted since the token was issued).
+            // There is no row to build a cursor from, but there is still a way back: turn
+            // around at the same boundary, this time including the boundary row, which was
+            // the edge of the page the client came from.
+            if (seekDirection == SeekDirection.Next)
+                previousToken = TurnAround(seekData, SeekDirection.Previous);
+            else
+                nextToken = TurnAround(seekData, SeekDirection.Next);
+        }
 
         var hasNext = seekDirection == SeekDirection.Next
             ? hasMore
@@ -201,6 +216,11 @@ internal sealed class SeekPager<T, TItem>
                 "The pagination token was issued for a different sort order than this request uses. " +
                 "A token is only valid together with the sort it was created with — request the first page again after changing the sort.");
 
+        if (!string.Equals(seekData.Scope, _tokenScope, StringComparison.Ordinal))
+            throw new SeekTokenException(SeekTokenError.ScopeMismatch,
+                "The pagination token was issued for a different query than this request uses. " +
+                "A token is only valid together with the filters it was created with — request the first page again after changing them.");
+
         seekData.NullOrdering = _options.ResolveNullOrdering();
         return seekData;
     }
@@ -224,6 +244,21 @@ internal sealed class SeekPager<T, TItem>
             values[column.PropertyPath] = _valueConverter.ToString(_readSortValue(item, i), column.KeyType)!;
         }
 
+        return CreateCursor(values, direction, inclusive: false);
+    }
+
+    private string TurnAround(SeekData seekData, SeekDirection direction)
+    {
+        // Copied column by column: an unsigned token may carry extra keys.
+        var values = new Dictionary<string, string>(_columns.Count);
+        foreach (var column in _columns)
+            values[column.PropertyPath] = seekData.Values[column.PropertyPath];
+
+        return CreateCursor(values, direction, inclusive: true);
+    }
+
+    private string CreateCursor(Dictionary<string, string> values, SeekDirection direction, bool inclusive)
+    {
         long? expiresAt = _options.TokenLifetime is { } lifetime
             ? _options.UtcNow().ToUnixTimeSeconds() + (long)Math.Ceiling(lifetime.TotalSeconds)
             : null;
@@ -233,6 +268,8 @@ internal sealed class SeekPager<T, TItem>
             Values = values,
             Direction = direction,
             Sort = _sortSignature,
+            Scope = _tokenScope,
+            Inclusive = inclusive,
             ExpiresAt = expiresAt,
         });
     }
@@ -247,20 +284,37 @@ internal static class SeekSortSignature
 {
     public static string Compute<T>(IReadOnlyList<ISortColumn<T>> columns)
     {
-        // FNV-1a, 32 bit: stable across processes and runtimes (unlike string.GetHashCode),
-        // and 8 hex characters is all the room worth spending inside a token.
-        uint hash = 2166136261;
+        var hash = Fnv1a.Start;
 
         for (int i = 0; i < columns.Count; i++)
         {
             var column = columns[i];
-            foreach (char c in column.PropertyPath)
-                hash = (hash ^ c) * 16777619;
-
-            hash = (hash ^ (column.IsDescending ? 'd' : 'a')) * 16777619;
-            hash = (hash ^ 0x1f) * 16777619;
+            hash = Fnv1a.Add(hash, column.PropertyPath);
+            hash = Fnv1a.Add(hash, column.IsDescending ? 'd' : 'a');
+            hash = Fnv1a.Add(hash, (char)0x1f);
         }
 
-        return hash.ToString("x8", CultureInfo.InvariantCulture);
+        return Fnv1a.ToText(hash);
     }
+}
+
+/// <summary>
+/// FNV-1a, 32 bit: stable across processes and runtimes (unlike <see cref="string.GetHashCode()"/>),
+/// and 8 hex characters is all the room worth spending inside a token. It catches mistakes,
+/// not attackers — tamper-proofing is what <c>UseHmacSigning</c> is for.
+/// </summary>
+internal static class Fnv1a
+{
+    public const uint Start = 2166136261;
+
+    public static uint Add(uint hash, char c) => unchecked((hash ^ c) * 16777619);
+
+    public static uint Add(uint hash, string text)
+    {
+        foreach (char c in text)
+            hash = Add(hash, c);
+        return hash;
+    }
+
+    public static string ToText(uint hash) => hash.ToString("x8", CultureInfo.InvariantCulture);
 }

@@ -50,6 +50,19 @@ public interface ISeekBuilder<T>
     ISeekBuilder<T> WithTotalCount(bool include = true);
 
     /// <summary>
+    /// Binds the tokens of this query to <paramref name="values"/> — pass everything that
+    /// decides which rows come back: <c>.WithTokenScope(tenantId, search, categoryId)</c>.
+    /// A token issued under other values, or under none, then throws
+    /// <see cref="SeekTokenException"/> (<see cref="SeekTokenError.ScopeMismatch"/>) instead of
+    /// resuming at a position that means nothing in the new result.
+    /// </summary>
+    /// <param name="values">
+    /// Strings, numbers, <c>bool</c>, <c>Guid</c>, enums, dates, <c>null</c>, or sequences of
+    /// those. Order matters. Only a hash goes into the token.
+    /// </param>
+    ISeekBuilder<T> WithTokenScope(params object?[] values);
+
+    /// <summary>
     /// Adds an ascending sort column to the keyset. The order in which columns are added
     /// determines sort priority. Always add a unique column (e.g. <c>Id</c>) last.
     /// </summary>

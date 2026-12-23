@@ -25,4 +25,8 @@
     <ProjectReference Include="../SeekKit.EntityFramework/SeekKit.EntityFramework.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\SeekKit.EntityFramework.IntegrationTests.Shared\KeyTypeTests.cs" LinkBase="Shared" />
+  </ItemGroup>
+
 </Project>

@@ -54,6 +54,8 @@ jobs:
           --configuration Release --no-build --logger "console;verbosity=normal"
           --collect:"XPlat Code Coverage" &&
           dotnet test SeekKit.MongoDB.Tests/SeekKit.MongoDB.Tests.csproj
+          --configuration Release --no-build --logger "console;verbosity=normal" &&
+          dotnet test SeekKit.AspNetCore.Tests/SeekKit.AspNetCore.Tests.csproj
           --configuration Release --no-build --logger "console;verbosity=normal"
 
       # Integration tests spin up real databases via Testcontainers, which needs

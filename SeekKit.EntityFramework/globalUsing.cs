@@ -7,6 +7,7 @@ global using System.Collections.Immutable;
 global using System.Runtime.CompilerServices;
 global using Microsoft.EntityFrameworkCore;
 global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;
 global using SeekKit.Core;
 global using SeekKit.Core.Expressions;

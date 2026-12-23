@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\SeekKit.AspNetCore\SeekKit.AspNetCore.csproj" />
     <ProjectReference Include="..\..\SeekKit.EntityFramework\SeekKit.EntityFramework.csproj" />
   </ItemGroup>
 

@@ -149,4 +149,21 @@ public sealed class HmacSeekSerializerTests
     {
         Assert.Throws<ArgumentException>(() => new HmacSeekSerializer("short"u8.ToArray()));
     }
+
+    [Fact]
+    public void PreviousKey_IsStillAccepted_ButNoLongerUsedToSign()
+    {
+        var newKey  = "a-brand-new-signing-key-32-bytes"u8.ToArray();
+        var rotated = new HmacSeekSerializer(newKey, [Key]);
+
+        Assert.NotEmpty(rotated.Deserialize(_sut.Serialize(SampleData())).Values);
+
+        var token = rotated.Serialize(SampleData());
+        Assert.NotEmpty(new HmacSeekSerializer(newKey).Deserialize(token).Values);
+        Assert.Empty(_sut.Deserialize(token).Values);
+    }
+
+    [Fact]
+    public void ShortPreviousKey_Throws()
+        => Assert.Throws<ArgumentException>(() => new HmacSeekSerializer(Key, ["short"u8.ToArray()]));
 }

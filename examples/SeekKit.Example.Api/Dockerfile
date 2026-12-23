@@ -3,8 +3,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
-COPY Directory.Build.props Directory.Packages.props ./
+COPY Directory.Build.props Directory.Build.targets Directory.Packages.props ./
 COPY SeekKit.Core/ SeekKit.Core/
+COPY SeekKit.AspNetCore/ SeekKit.AspNetCore/
 COPY SeekKit.EntityFramework/ SeekKit.EntityFramework/
 COPY examples/SeekKit.Example.Api/ examples/SeekKit.Example.Api/
 

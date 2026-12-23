@@ -145,7 +145,7 @@ var productSorts = new SeekSortMap<Product>()
     .Add("price",     p => p.Price)
     .Add("name",      p => p.Name)
     .Add("id",        p => p.Id)
-    .Default("-createdAt")
+    .Default("createdAt:desc")
     .TieBreaker("id");          // unique last field (_id), appended automatically
 
 var result = await seek
@@ -157,16 +157,16 @@ var result = await seek
 ```
 
 ```bash
-curl "http://localhost:8081/products/sorted"                              # default: -createdAt
-curl "http://localhost:8081/products/sorted?sort=price"                   # cheapest first
-curl "http://localhost:8081/products/sorted?sort=-price,name"             # priciest first, then by name
-curl "http://localhost:8081/products/sorted?sort=name%20desc&total=true"  # + totalCount on the first page
+curl "http://localhost:8081/products/sorted"                              # default: createdAt:desc
+curl "http://localhost:8081/products/sorted?sort=price:asc"               # cheapest first
+curl "http://localhost:8081/products/sorted?sort=price:desc,name:asc"     # priciest first, then by name
+curl "http://localhost:8081/products/sorted?sort=name:desc&total=true"    # + totalCount on the first page
 ```
 
-The response echoes the sort that was applied (`"sort": "-price,name,-id"`). An
+The response echoes the sort that was applied (`"sort": "price:desc,name:asc,id:desc"`). An
 unknown field, or a token replayed with a different sort, is a `400` with a
-problem-details body (see the `SeekErrors.AsBadRequest` endpoint filter at the
-bottom of `Program.cs`).
+problem-details body, produced by `.WithSeekErrors()` from the
+`SeekKit.AspNetCore` package.
 
 > **Index every sortable field.** Only `{ CreatedAt: -1, _id: 1 }` is created at
 > startup. Before sorting by `price` or `name` on a large collection, add the

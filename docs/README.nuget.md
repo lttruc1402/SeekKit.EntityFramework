@@ -76,7 +76,9 @@ through the projection — renamed members and keys carried through `Join` /
 - Client-driven sorting (`?sort=price:desc,name:asc`) against a whitelist — `SeekSortMap<T>` + `ApplySort`
 - Nullable, string, and computed sort columns
 - Opt-in total count (`WithTotalCount()`) and `IAsyncEnumerable` streaming (`ToPagesAsync` / `ToItemsAsync`)
-- Tokens bound to their sort, with optional expiry and strict validation (`SeekTokenException`)
+- Tokens bound to their sort and, with `WithTokenScope(...)`, to your filters; optional expiry and strict validation (`SeekTokenException`)
+- Warns when a sort isn't unique and could skip rows, or appends the key for you (`NonUniqueSort`)
+- `400` responses for unusable tokens via the optional `SeekKit.AspNetCore` package
 - Optional HMAC-SHA256 token signing (`config.UseHmacSigning(key)`)
 - DTO projection via `result.Map(...)` preserving all metadata (in-memory, post-fetch)
 - Extensible: custom type converters, serializers, filter strategies

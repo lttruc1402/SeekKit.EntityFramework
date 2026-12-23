@@ -114,7 +114,7 @@ var productSorts = new SeekSortMap<Product>()
     .Add("price",     p => p.Price)
     .Add("name",      p => p.Name)
     .Add("id",        p => p.Id)
-    .Default("-createdAt")
+    .Default("createdAt:desc")
     .TieBreaker("id");          // unique last column, appended automatically
 
 var result = await seek.SeekAsync(
@@ -126,15 +126,15 @@ var result = await seek.SeekAsync(
 ```
 
 ```bash
-curl "http://localhost:8080/products/sorted"                              # default: -createdAt
-curl "http://localhost:8080/products/sorted?sort=price"                   # cheapest first
-curl "http://localhost:8080/products/sorted?sort=-price,name"             # priciest first, then by name
-curl "http://localhost:8080/products/sorted?sort=name%20desc&total=true"  # + totalCount on the first page
+curl "http://localhost:8080/products/sorted"                              # default: createdAt:desc
+curl "http://localhost:8080/products/sorted?sort=price:asc"               # cheapest first
+curl "http://localhost:8080/products/sorted?sort=price:desc,name:asc"     # priciest first, then by name
+curl "http://localhost:8080/products/sorted?sort=name:desc&total=true"    # + totalCount on the first page
 ```
 
-The response echoes the sort that was applied (`"sort": "-price,name,-id"`). Bad
-input is a `400` with a problem-details body, produced by the small
-`SeekErrors.AsBadRequest` endpoint filter at the bottom of `Program.cs`:
+The response echoes the sort that was applied (`"sort": "price:desc,name:asc,id:desc"`). Bad
+input is a `400` with a problem-details body, produced by
+`.WithSeekErrors()` from the `SeekKit.AspNetCore` package:
 
 ```bash
 curl -i "http://localhost:8080/products/sorted?sort=isActive"

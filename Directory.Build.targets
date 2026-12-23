@@ -1,0 +1,18 @@
+<Project>
+
+  <!--
+    Runtime async: on net11.0 the runtime suspends and resumes async methods itself instead
+    of the compiler generating a state machine for each. Opt-in per compilation, and needs
+    no EnablePreviewFeatures. Other targets are unaffected, and so are consumers: a caller
+    does not have to enable it to use an assembly built with it. (Async iterators are still
+    compiled to state machines.)
+
+    In Directory.Build.targets because TargetFramework is not known yet in
+    Directory.Build.props for a project with a single target.
+    Docs: https://learn.microsoft.com/dotnet/core/whats-new/dotnet-11/runtime
+  -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <Features>$(Features);runtime-async=on</Features>
+  </PropertyGroup>
+
+</Project>

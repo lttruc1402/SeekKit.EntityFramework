@@ -23,6 +23,7 @@
 |---------|-------------|
 | [`SeekKit.EntityFramework`](https://www.nuget.org/packages/SeekKit.EntityFramework) | Cursor pagination for EF Core — SQL Server, PostgreSQL, MySQL, Oracle, SQLite |
 | [`SeekKit.MongoDB`](https://www.nuget.org/packages/SeekKit.MongoDB) | Cursor pagination for MongoDB via the official driver's LINQ provider |
+| [`SeekKit.AspNetCore`](https://www.nuget.org/packages/SeekKit.AspNetCore) | Optional: turns unusable tokens and sort strings into `400` ProblemDetails, for Minimal APIs and MVC |
 | [`SeekKit.Core`](https://www.nuget.org/packages/SeekKit.Core) | Shared contracts, token serialization, converters (installed automatically) |
 
 All providers share the same `SeekResult<T>` / `SeekRequest` contracts and token
@@ -71,7 +72,8 @@ Use SeekKit for infinite scroll, activity feeds, data exports, sync APIs, admin 
 - 🕳️ **Nullable & string sort columns** — rows holding `NULL` are paged correctly on every database
 - 🔢 **Opt-in total count** and **`IAsyncEnumerable` streaming** of every page for exports and batch jobs
 - 🔗 **Push-down projection** — `Select<TResult>` defers a join/projection until after the page is limited, so a join never runs against the whole table
-- 🔐 **Opaque tokens** — clients never see your key values; bound to their sort, optionally HMAC-signed and expiring
+- 🔐 **Opaque tokens** — clients never see your key values; bound to their sort and, optionally, to your filters; HMAC-signed with key rotation; expiring
+- 🧷 **Non-unique sort protection** — warns when a sort can skip rows, or appends the primary key for you
 - 🧩 **Pure LINQ** — no raw SQL; EF Core translates everything to provider-native queries
 - 🛠️ **Extensible** — custom type converters, custom serializers, custom filter strategies
 - ✅ Targets **.NET 8, 9, 10, 11** (EF Core 8/9/10/11) and **.NET Standard 2.1** (EF Core 5)
@@ -486,7 +488,7 @@ result.WithValue("totalActive", await db.Products.CountAsync(p => p.IsActive));
 
 ### Custom type converter
 
-Keyset values are serialized to strings inside the token. Built-in converters cover all primitives, `Guid`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan`, and their nullable variants. For custom value types, register a converter:
+Keyset values are serialized to strings inside the token. Built-in converters cover all primitives, `Guid`, enums, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan`, `byte[]` (`rowversion`), and their nullable variants. For your own value types — strongly-typed ids, for example — register a converter:
 
 ```csharp
 builder.Services.AddSeekKit(
@@ -495,6 +497,10 @@ builder.Services.AddSeekKit(
         toString:   m => m.ToInvariantString(),
         fromString: s => Money.Parse(s)));
 ```
+
+A converter for `T` also serves `T?`. The database compares the *stored* values, so an
+enum stored as text (`HasConversion<string>()`) is paged alphabetically, exactly as its
+`ORDER BY` sorts it.
 
 Or implement `TypeConverter<T>` and pass an instance to `config.AddConverter(...)`.
 
@@ -513,6 +519,59 @@ builder.Services.AddSeekKit(
 The key must be at least 16 bytes (use a 32-byte random secret) and must be the
 same across all instances serving the same clients. Keep it in configuration or
 a secret store, not in source code.
+
+To replace the key without breaking the tokens clients are holding, pass the old
+one along. New tokens are signed with the first key; the others are only accepted:
+
+```csharp
+config.UseHmacSigning(newKey, previousKeys: [oldKey]);
+```
+
+With several instances, roll the new key out as a *previous* key first, then swap
+them, so no instance ever sees a token signed with a key it doesn't know.
+
+### Binding tokens to filters — `WithTokenScope`
+
+A token marks a position in one particular result. If the client changes a filter and
+keeps the token, that position means nothing — and with a tenant filter, a token from
+one tenant is silently accepted for another. Pass everything that decides which rows
+come back:
+
+```csharp
+var result = await _seek.SeekAsync(
+    _db.Products.Where(p => p.TenantId == tenantId && p.CategoryId == categoryId),
+    request,
+    b => b.OrderBy(p => p.Id).WithTokenScope(tenantId, categoryId));
+```
+
+A token issued under other values, or under none, throws `SeekTokenException`
+(`ScopeMismatch`). Only a 32-bit hash goes into the token: it catches mistakes, it is
+not an access check — keep the tenant filter in the query. Adding a scope to an
+existing endpoint rejects the tokens issued before.
+
+### Sorts that aren't unique
+
+If two rows tie on every sort column and a page ends between them, the second one is
+**skipped**. The last sort column must therefore make the sort unique, usually the
+primary key. SeekKit checks this against the EF Core model (primary key, alternate
+keys, unique indexes) or MongoDB's `_id`:
+
+```csharp
+options.NonUniqueSort = SeekNonUniqueSortBehavior.AppendKey;
+```
+
+| Value | A sort not known to be unique… |
+|---|---|
+| `Warn` (default) | runs as it is; logged as a warning under the `SeekKit` category, once per sort |
+| `AppendKey` | gets the primary key appended, in the direction of the first column |
+| `Throw` | throws `InvalidOperationException` |
+| `Ignore` | runs as it is, silently |
+
+`AppendKey` is the recommended setting for new projects. Before turning it on in an
+existing one: the index behind each affected sort should end in the key too, and tokens
+issued for those sorts before are rejected (`SortMismatch`). With `Select()`, the key
+must be part of the result. Queries that are projected or joined *before* they reach
+SeekKit are not checked.
 
 ### Token validation, expiry, and errors
 
@@ -540,6 +599,7 @@ map it to `400 Bad Request`:
 | `Error` | Meaning | Thrown |
 |---|---|---|
 | `SortMismatch` | issued for a different sort than this request uses | always |
+| `ScopeMismatch` | issued under other `WithTokenScope` values | always |
 | `InvalidValue` | holds a value that isn't valid for its sort column | always |
 | `Malformed` | truncated, foreign, or signature mismatch | only with `InvalidTokenBehavior.Throw` |
 | `Expired` | older than `TokenLifetime` (or has no expiry while one is configured) | only with `InvalidTokenBehavior.Throw` |
@@ -547,6 +607,16 @@ map it to `400 Bad Request`:
 The expiry is stored inside the token, so it is only tamper-proof together with
 `UseHmacSigning`. Turning `TokenLifetime` on invalidates tokens issued before it.
 `SeekTokenException` derives from `InvalidOperationException`.
+
+The **SeekKit.AspNetCore** package does the mapping, with the `Error` name in the
+ProblemDetails body:
+
+```csharp
+app.MapGet("/products", ...).WithSeekErrors();   // Minimal APIs: an endpoint or a group
+
+[ApiController, Route("products"), SeekErrors]   // MVC: an action or a controller
+public class ProductsController : ControllerBase { }
+```
 
 ### Custom token serializer
 
@@ -687,6 +757,7 @@ Registers `ISeekService` and friends as singletons.
 | `MaxPageSize` | `int` | `1000` | Upper clamp for `PageSize` |
 | `InvalidTokenBehavior` | `SeekInvalidTokenBehavior` | `FirstPage` | Undecodable/expired token: ignore it, or `Throw` a `SeekTokenException` |
 | `TokenLifetime` | `TimeSpan?` | `null` | How long a token stays valid; `null` = forever |
+| `NonUniqueSort` | `SeekNonUniqueSortBehavior` | `Warn` | A sort not known to be unique: `Warn`, `AppendKey`, `Throw`, or `Ignore` |
 | `NullOrdering` | `SeekNullOrdering?` | `null` | Where the database sorts `NULL`; `null` = the provider's native behaviour |
 
 ### `SeekRequest`
@@ -719,6 +790,7 @@ Registers `ISeekService` and friends as singletons.
 | `OrderBy(expr)` / `OrderByDescending(expr)` | Adds keyset sort columns (priority = call order); a property, `x => x`, or a computed expression |
 | `ApplySort(sortMap, sort)` | Adds the columns a client's sort string asks for, validated against a `SeekSortMap<T>` |
 | `WithTotalCount(include = true)` | Also returns `SeekResult<T>.TotalCount` (one extra `COUNT` query) |
+| `WithTokenScope(values)` | Binds tokens to the query's filter values |
 | `WithUnionAll()` / `WithOrPredicate()` / `WithTupleComparison()` | Pins a built-in strategy |
 | `WithStrategy(ISeekFilterStrategy)` | Pins a custom strategy |
 | `Select<TResult>(transformer)` | Defers a join/projection to run after the page is limited; returns `ISeekBuilder<T, TResult>` |

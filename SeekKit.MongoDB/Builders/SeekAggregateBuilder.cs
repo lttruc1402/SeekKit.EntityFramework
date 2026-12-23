@@ -15,16 +15,19 @@ internal sealed class SeekAggregateBuilder<T> : SeekBuilderCore<T>, ISeekMongoAg
 {
     private readonly IAggregateFluent<T> _aggregate;
     private readonly SeekKitMongoOptions _options;
+    private readonly NonUniqueSortLog? _log;
 
     public SeekAggregateBuilder(
         IAggregateFluent<T> aggregate,
         ISeekSerializer serializer,
         ISeekValueConverter valueConverter,
-        SeekKitMongoOptions options)
+        SeekKitMongoOptions options,
+        NonUniqueSortLog? log = null)
         : base(serializer, valueConverter, options)
     {
         _aggregate = aggregate ?? throw new ArgumentNullException(nameof(aggregate));
         _options   = options;
+        _log       = log;
     }
 
     public ISeekMongoAggregateBuilder<T> WithRequest(SeekRequest request)
@@ -53,12 +56,16 @@ internal sealed class SeekAggregateBuilder<T> : SeekBuilderCore<T>, ISeekMongoAg
 
     public ISeekMongoBuilder<T, TResult> Select<TResult>(Func<IAggregateFluent<T>, IAggregateFluent<TResult>> transformer)
     {
+        EnsureUniqueSort();
         return new SeekAggregateProjectionBuilder<T, TResult>(
-            _aggregate, SortColumns.ToArray(), transformer, Serializer, ValueConverter, Request, _options, IncludeTotalCount);
+            _aggregate, SortColumns.ToArray(), transformer, Serializer, ValueConverter, Request, _options, IncludeTotalCount, TokenScope);
     }
 
     public ValueTask<SeekResult<T>> ToSeekResultAsync(CancellationToken cancellationToken = default)
-        => ExecuteAsync(cancellationToken);
+    {
+        EnsureUniqueSort();
+        return ExecuteAsync(cancellationToken);
+    }
 
     public ISeekMongoAggregateBuilder<T> WithTotalCount(bool include = true)
     {
@@ -69,10 +76,27 @@ internal sealed class SeekAggregateBuilder<T> : SeekBuilderCore<T>, ISeekMongoAg
     ISeekMongoBuilder<T> ISeekMongoBuilder<T>.WithTotalCount(bool include) => WithTotalCount(include);
 
     public IAsyncEnumerable<SeekResult<T>> ToPagesAsync(CancellationToken cancellationToken = default)
-        => ExecutePagesAsync(cancellationToken);
+    {
+        EnsureUniqueSort();
+        return ExecutePagesAsync(cancellationToken);
+    }
 
     public IAsyncEnumerable<T> ToItemsAsync(CancellationToken cancellationToken = default)
-        => ExecuteItemsAsync(cancellationToken);
+    {
+        EnsureUniqueSort();
+        return ExecuteItemsAsync(cancellationToken);
+    }
+
+    public ISeekMongoAggregateBuilder<T> WithTokenScope(params object?[] values)
+    {
+        SetTokenScope(values);
+        return this;
+    }
+
+    ISeekMongoBuilder<T> ISeekMongoBuilder<T>.WithTokenScope(params object?[] values) => WithTokenScope(values);
+
+    private void EnsureUniqueSort()
+        => UniqueSortGuard.Apply(this, SortColumns, columns => DocumentKeyFinder.FindMissingKey(_aggregate, columns), _log);
 
     protected override Task<long> CountAsync(CancellationToken cancellationToken)
         => MongoCount.CountAsync(_aggregate, cancellationToken);

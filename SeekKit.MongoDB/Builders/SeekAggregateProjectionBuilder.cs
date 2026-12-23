@@ -22,6 +22,7 @@ internal sealed class SeekAggregateProjectionBuilder<T, TResult> : ISeekMongoBui
     private readonly Func<TResult, object?>[] _resultAccessors;
 
     private readonly bool _includeTotalCount;
+    private readonly string? _tokenScope;
     private readonly SeekRequest? _request;
 
     public SeekAggregateProjectionBuilder(
@@ -32,7 +33,8 @@ internal sealed class SeekAggregateProjectionBuilder<T, TResult> : ISeekMongoBui
         ISeekValueConverter valueConverter,
         SeekRequest? request,
         SeekOptionsBase options,
-        bool includeTotalCount)
+        bool includeTotalCount,
+        string? tokenScope)
     {
         if (sortColumns is null || sortColumns.Count == 0)
             throw new InvalidOperationException(
@@ -46,6 +48,7 @@ internal sealed class SeekAggregateProjectionBuilder<T, TResult> : ISeekMongoBui
         _options        = options ?? throw new ArgumentNullException(nameof(options));
         _request        = request;
         _includeTotalCount = includeTotalCount;
+        _tokenScope = tokenScope;
 
         _resultAccessors = new Func<TResult, object?>[_sortColumns.Count];
         for (int i = 0; i < _sortColumns.Count; i++)
@@ -80,7 +83,8 @@ internal sealed class SeekAggregateProjectionBuilder<T, TResult> : ISeekMongoBui
             _options,
             FetchAsync,
             (item, index) => _resultAccessors[index](item),
-            _includeTotalCount ? CountAsync : null);
+            _includeTotalCount ? CountAsync : null,
+            _tokenScope);
 
     private Task<long> CountAsync(CancellationToken cancellationToken)
         => MongoCount.CountAsync(_aggregate, cancellationToken);

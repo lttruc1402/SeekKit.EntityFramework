@@ -13,7 +13,7 @@ namespace SeekKit.EntityFramework.MySql.IntegrationTests;
 /// suite. MySQL sorts <c>NULL</c> first in ascending order and compares strings with a
 /// case-insensitive collation by default.
 /// </summary>
-public sealed class MySqlFixture : IAsyncLifetime, IRelationalFixture
+public sealed class MySqlFixture : IAsyncLifetime, IRelationalFixture, IKeyTypeFixture
 {
     private readonly MySqlContainer _container = new MySqlBuilder("mysql:8.4").Build();
     private DbContextOptions<TicketDbContext> _options = null!;
@@ -24,6 +24,9 @@ public sealed class MySqlFixture : IAsyncLifetime, IRelationalFixture
 
     public TicketDbContext CreateContext() => new(_options);
 
+    public KeyTypeDbContext CreateKeyTypeContext()
+        => new(new DbContextOptionsBuilder<KeyTypeDbContext>().UseMySQL(_container.GetConnectionString()).Options);
+
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
@@ -31,6 +34,9 @@ public sealed class MySqlFixture : IAsyncLifetime, IRelationalFixture
 
         await using var db = CreateContext();
         await db.CreateAndSeedAsync();
+
+        await using var keyTypes = CreateKeyTypeContext();
+        await keyTypes.CreateAndSeedAsync();
     }
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
@@ -42,3 +48,6 @@ public sealed class MySqlCollection : ICollectionFixture<MySqlFixture> { }
 /// <summary>The shared end-to-end suite, run against a real MySQL 8.4.</summary>
 [Collection("mysql")]
 public sealed class MySqlSeekTests(MySqlFixture fixture) : RelationalSeekTests(fixture);
+
+[Collection("mysql")]
+public sealed class MySqlKeyTypeTests(MySqlFixture fixture) : KeyTypeTests(fixture);

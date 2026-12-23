@@ -62,6 +62,19 @@ public interface ISeekMongoBuilder<T>
     ISeekMongoBuilder<T> WithTotalCount(bool include = true);
 
     /// <summary>
+    /// Binds the tokens of this query to <paramref name="values"/> — pass everything that
+    /// decides which rows come back: <c>.WithTokenScope(tenantId, search, categoryId)</c>.
+    /// A token issued under other values, or under none, then throws
+    /// <see cref="SeekTokenException"/> (<see cref="SeekTokenError.ScopeMismatch"/>) instead of
+    /// resuming at a position that means nothing in the new result.
+    /// </summary>
+    /// <param name="values">
+    /// Strings, numbers, <c>bool</c>, <c>Guid</c>, enums, dates, <c>null</c>, or sequences of
+    /// those. Order matters. Only a hash goes into the token.
+    /// </param>
+    ISeekMongoBuilder<T> WithTokenScope(params object?[] values);
+
+    /// <summary>
     /// Executes the paginated query and returns a <see cref="SeekResult{T}"/>.
     /// </summary>
     ValueTask<SeekResult<T>> ToSeekResultAsync(CancellationToken cancellationToken = default);
@@ -109,6 +122,9 @@ public interface ISeekMongoQueryableBuilder<T> : ISeekMongoBuilder<T>
     /// <summary>Also returns the total number of matching documents (see <see cref="ISeekMongoBuilder{T}.WithTotalCount"/>).</summary>
     new ISeekMongoQueryableBuilder<T> WithTotalCount(bool include = true);
 
+    /// <summary>Binds the tokens of this query to the given filter values (see <see cref="ISeekMongoBuilder{T}.WithTokenScope"/>).</summary>
+    new ISeekMongoQueryableBuilder<T> WithTokenScope(params object?[] values);
+
     /// <summary>Adds an ascending sort column to the keyset.</summary>
     new ISeekMongoQueryableBuilder<T> OrderBy<TKey>(Expression<Func<T, TKey>> keySelector, string? resultPropertyName = null);
 
@@ -144,6 +160,9 @@ public interface ISeekMongoAggregateBuilder<T> : ISeekMongoBuilder<T>
     /// <summary>Also returns the total number of matching documents (see <see cref="ISeekMongoBuilder{T}.WithTotalCount"/>).</summary>
     new ISeekMongoAggregateBuilder<T> WithTotalCount(bool include = true);
 
+    /// <summary>Binds the tokens of this query to the given filter values (see <see cref="ISeekMongoBuilder{T}.WithTokenScope"/>).</summary>
+    new ISeekMongoAggregateBuilder<T> WithTokenScope(params object?[] values);
+
     /// <summary>Adds an ascending sort column to the keyset.</summary>
     new ISeekMongoAggregateBuilder<T> OrderBy<TKey>(Expression<Func<T, TKey>> keySelector, string? resultPropertyName = null);
 
@@ -175,6 +194,9 @@ public interface ISeekMongoFindBuilder<T> : ISeekMongoBuilder<T>
 
     /// <summary>Also returns the total number of matching documents (see <see cref="ISeekMongoBuilder{T}.WithTotalCount"/>).</summary>
     new ISeekMongoFindBuilder<T> WithTotalCount(bool include = true);
+
+    /// <summary>Binds the tokens of this query to the given filter values (see <see cref="ISeekMongoBuilder{T}.WithTokenScope"/>).</summary>
+    new ISeekMongoFindBuilder<T> WithTokenScope(params object?[] values);
 
     /// <summary>Adds an ascending sort column to the keyset.</summary>
     new ISeekMongoFindBuilder<T> OrderBy<TKey>(Expression<Func<T, TKey>> keySelector, string? resultPropertyName = null);

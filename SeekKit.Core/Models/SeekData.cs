@@ -27,6 +27,22 @@ public sealed class SeekData
     public string? Sort { get; set; }
 
     /// <summary>
+    /// A short fingerprint of the scope the token was issued under (<c>WithTokenScope</c>).
+    /// Absent when no scope was set.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Scope { get; set; }
+
+    /// <summary>
+    /// Whether the boundary record itself belongs to the page. Set only on the token issued
+    /// by an <b>empty</b> page, whose way back has to include the record the empty page
+    /// started from. A custom <see cref="ISeekFilterStrategy"/> that ignores it leaves that
+    /// one record out.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Inclusive { get; set; }
+
+    /// <summary>
     /// When the token stops being valid, in Unix seconds. Present only when
     /// <see cref="SeekOptionsBase.TokenLifetime"/> is configured.
     /// </summary>

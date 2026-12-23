@@ -118,7 +118,7 @@ internal static class ISortColumnHelper
 
         return holder.Value is null
             ? Expression.Equal(property, Expression.Constant(null, property.Type))
-            : Expression.Equal(property, BoundaryValue(holder, property.Type));
+            : KeysetComparison.Equal(property, BoundaryValue(holder, property.Type));
     }
 
     /// <summary>
@@ -218,8 +218,6 @@ internal static class ISortColumnHelper
                 : Expression.LessThan(compare, zero);
         }
 
-        return greaterThan
-            ? Expression.GreaterThan(left, right)
-            : Expression.LessThan(left, right);
+        return KeysetComparison.Compare(left, right, greaterThan);
     }
 }

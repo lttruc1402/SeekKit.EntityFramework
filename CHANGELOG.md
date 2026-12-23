@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-23
+
+All packages release together at 2.5.0, including the new **SeekKit.AspNetCore**.
+
+### Fixed
+
+- **All providers:** sorting by `bool`, enums, strongly-typed ids and `byte[]` (and by
+  `Guid` below .NET 7) threw `The binary operator GreaterThan is not defined`. All of
+  them, and their nullable variants, now page correctly under every strategy. The
+  database compares the stored values, so an enum stored as text follows the
+  database's alphabetical order.
+- **SeekKit.Core:** enums and `byte[]` no longer need a converter, and a converter
+  registered for `T` now also serves `T?`.
+- **All providers:** an empty page — every row beyond the token was deleted — reported
+  `HasPrevious: true` with a null `PreviousToken` (or the mirror image going
+  backward), leaving the client stuck. It now returns a token that leads back to the
+  page the client came from.
+
+### Added
+
+- **SeekKit.AspNetCore** (new package, `net8.0`–`net11.0`): `.WithSeekErrors()` for
+  Minimal API endpoints and groups, and `[SeekErrors]` for MVC, turn
+  `SeekTokenException` and `SeekSortException` into `400` ProblemDetails.
+- **All providers:** `NonUniqueSort` option. A sort that isn't unique skips rows that
+  tie at a page boundary; by default SeekKit now logs a warning once per such sort.
+  `AppendKey` appends the primary key (`_id` on MongoDB) instead, `Throw` rejects the
+  query, `Ignore` restores the previous silence.
+- **All providers:** `WithTokenScope(...)` binds tokens to the query's filter values; a
+  token from another scope throws `SeekTokenException` with the new
+  `SeekTokenError.ScopeMismatch`.
+- **SeekKit.Core:** `UseHmacSigning(key, previousKeys)` rotates the signing key without
+  invalidating tokens in use.
+
+### Changed
+
+- The `net11.0` assemblies are compiled with **runtime async**. Applications don't need
+  to enable anything to use them.
+- `ISeekBuilder<T>` and the `ISeekMongoBuilder<T>` interfaces gained `WithTokenScope`;
+  only code that implements them itself has to be updated.
+- The publish workflow runs the test suites before pushing to NuGet.org.
+
+### Upgrading
+
+- Existing tokens keep working. A token issued by an empty page has a new field that
+  2.4 ignores: during a rolling upgrade, a 2.4 instance leaves out one row for it.
+- A custom `ISeekFilterStrategy` should honour the new `SeekData.Inclusive`; one that
+  doesn't leaves out that same row.
+
 ## [2.4.0] - 2026-11-19
 
 All three packages release together at 2.4.0.
